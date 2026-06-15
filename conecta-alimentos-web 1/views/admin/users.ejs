@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/style.css">
+  <title>Usuarios | Admin</title>
+  <style>
+    .toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 20px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #fff; opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .25s; z-index: 999; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.ok  { background: var(--ok); }
+    .toast.err { background: var(--danger); }
+    .role-select { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); font-size: 13px; background: var(--surface); cursor: pointer; }
+    .toggle-btn { padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; cursor: pointer; background: transparent; }
+    .toggle-btn.active   { color: var(--danger); border-color: rgba(239,68,68,.35); }
+    .toggle-btn.inactive { color: var(--ok); border-color: rgba(34,197,94,.35); }
+    .sk-row { height: 44px; border-radius: 8px; margin-bottom: 6px; background: var(--surface-2); animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  </style>
+</head>
+<body>
+
+  <%- include('../layout/header', { title: 'Admin - Usuarios' }) %>
+
+  <nav class="breadcrumb container">
+    <a href="/">Inicio</a> / <a href="/admin">Admin</a> / <span>Usuarios</span>
+  </nav>
+
+  <main class="container section">
+    <h1 class="page-title">Usuarios</h1>
+    <p class="page-subtitle">Gestiona cuentas, roles y estatus de todos los usuarios.</p>
+
+    <div id="tableContainer">
+      <div class="sk-row"></div>
+      <div class="sk-row"></div>
+      <div class="sk-row"></div>
+    </div>
+  </main>
+
+  <%- include('../layout/footer') %>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    function showToast(msg, type = 'ok') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `toast ${type} show`;
+      setTimeout(() => t.className = 'toast', 3000);
+    }
+
+    async function loadUsers() {
+      try {
+        const res = await fetch('/api/admin/users');
+        if (res.status === 401 || res.status === 403) { window.location.href = '/auth/login'; return; }
+        const users = await res.json();
+
+        if (!users.length) {
+          document.getElementById('tableContainer').innerHTML = '<p class="muted">No hay usuarios registrados.</p>';
+          return;
+        }
+
+        document.getElementById('tableContainer').innerHTML = `
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Rol</th>
+                <th>Estatus</th>
+                <th>Registro</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${users.map(u => `
+                <tr id="row-${u._id}">
+                  <td>${escapeHtml(u.email)}</td>
+                  <td>
+                    <select class="role-select" onchange="changeRole('${u._id}', this.value)">
+                      <option value="user"     ${u.role==='user'     ?'selected':''}>Usuario</option>
+                      <option value="commerce" ${u.role==='commerce' ?'selected':''}>Comercio</option>
+                      <option value="admin"    ${u.role==='admin'    ?'selected':''}>Admin</option>
+                    </select>
+                  </td>
+                  <td>
+                    <span class="badge ${u.isActive ? 'ok' : 'warn'}">
+                      ${u.isActive ? 'Activo' : 'Inactivo'}
+                    </span>
+                  </td>
+                  <td style="font-size:13px; color:var(--muted);">
+                    ${new Date(u.createdAt).toLocaleDateString('es-MX')}
+                  </td>
+                  <td>
+                    <button
+                      class="toggle-btn ${u.isActive ? 'active' : 'inactive'}"
+                      onclick="toggleUser('${u._id}', this)"
+                    >${u.isActive ? 'Desactivar' : 'Activar'}</button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`;
+      } catch (err) {
+        console.error(err);
+        document.getElementById('tableContainer').innerHTML = '<p class="muted">Error al cargar usuarios.</p>';
+      }
+    }
+
+    async function changeRole(id, role) {
+      try {
+        const res = await fetch(`/api/admin/users/${id}/role`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role }),
+        });
+        if (res.ok) {
+          showToast('Rol actualizado');
+        } else {
+          const data = await res.json();
+          showToast(data.message || 'Error al cambiar rol', 'err');
+        }
+      } catch (err) {
+        showToast('Error de conexión', 'err');
+      }
+    }
+
+    async function toggleUser(id, btn) {
+      try {
+        const res = await fetch(`/api/admin/users/${id}/toggle`, { method: 'PUT' });
+        const data = await res.json();
+        if (res.ok) {
+          const isActive = data.isActive;
+          const row = document.getElementById(`row-${id}`);
+          row.querySelector('.badge').className = `badge ${isActive ? 'ok' : 'warn'}`;
+          row.querySelector('.badge').textContent = isActive ? 'Activo' : 'Inactivo';
+          btn.className = `toggle-btn ${isActive ? 'active' : 'inactive'}`;
+          btn.textContent = isActive ? 'Desactivar' : 'Activar';
+          showToast(`Usuario ${isActive ? 'activado' : 'desactivado'}`);
+        } else {
+          showToast(data.message || 'Error', 'err');
+        }
+      } catch (err) {
+        showToast('Error de conexión', 'err');
+      }
+    }
+
+    function escapeHtml(str) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(str));
+      return d.innerHTML;
+    }
+
+    loadUsers();
+  </script>
+
+</body>
+</html>

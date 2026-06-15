@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/style.css">
+  <title>Panel Admin | Conecta Alimentos</title>
+  <style>
+    .stats { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 28px; }
+    .stat { padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-soft); }
+    .stat .kpi { font-size: 32px; font-weight: 900; line-height: 1; margin-bottom: 4px; }
+    .stat .lbl { font-size: 13px; color: var(--muted); }
+    .kpi.green { color: var(--ok); }
+    .kpi.blue  { color: var(--accent); }
+    .kpi.gray  { color: var(--muted); }
+    .accesos { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .acceso-card { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-soft); text-decoration: none; color: var(--text); transition: box-shadow .15s; }
+    .acceso-card:hover { box-shadow: var(--shadow); }
+    .acceso-card h3 { font-size: 16px; margin: 0; }
+    .acceso-card p  { font-size: 13px; color: var(--muted); margin: 0; }
+    .skeleton { background: var(--surface-2); border-radius: 8px; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .sk-kpi { height: 36px; width: 60px; margin-bottom: 6px; }
+    .sk-lbl { height: 14px; width: 100px; }
+  </style>
+</head>
+<body>
+
+  <%- include('../layout/header', { title: 'Panel Admin' }) %>
+
+  <nav class="breadcrumb container">
+    <a href="/">Inicio</a> / <span>Panel Admin</span>
+  </nav>
+
+  <main class="container section">
+
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+      <div>
+        <h1 class="page-title">Panel de administrador</h1>
+        <p class="page-subtitle">Gestión general de la plataforma.</p>
+      </div>
+    </div>
+
+    <!-- ESTADÍSTICAS -->
+    <div class="stats" id="statsContainer">
+      <div class="stat"><div class="skeleton sk-kpi"></div><div class="skeleton sk-lbl"></div></div>
+      <div class="stat"><div class="skeleton sk-kpi"></div><div class="skeleton sk-lbl"></div></div>
+      <div class="stat"><div class="skeleton sk-kpi"></div><div class="skeleton sk-lbl"></div></div>
+    </div>
+
+    <!-- ACCESOS RÁPIDOS -->
+    <p style="font-size:16px; font-weight:700; margin-bottom:12px;">Accesos rápidos</p>
+    <div class="accesos">
+      <a class="acceso-card" href="/admin/users">
+        <h3>Usuarios</h3>
+        <p>Gestiona cuentas, roles y estatus.</p>
+      </a>
+      <a class="acceso-card" href="/admin/commerces">
+        <h3>Comercios</h3>
+        <p>Revisa y administra comercios registrados.</p>
+      </a>
+    </div>
+
+  </main>
+
+  <%- include('../layout/footer') %>
+
+  <script>
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/admin/stats');
+        if (res.status === 401 || res.status === 403) {
+          window.location.href = '/auth/login';
+          return;
+        }
+        const data = await res.json();
+        document.getElementById('statsContainer').innerHTML = `
+          <div class="stat">
+            <div class="kpi green">${data.totalOfertas}</div>
+            <div class="lbl">Ofertas publicadas</div>
+          </div>
+          <div class="stat">
+            <div class="kpi blue">${data.totalComercios}</div>
+            <div class="lbl">Comercios registrados</div>
+          </div>
+          <div class="stat">
+            <div class="kpi gray">${data.totalUsuarios}</div>
+            <div class="lbl">Usuarios registrados</div>
+          </div>
+        `;
+      } catch (err) {
+        console.error('Error cargando stats:', err);
+      }
+    }
+    loadStats();
+  </script>
+
+</body>
+</html>

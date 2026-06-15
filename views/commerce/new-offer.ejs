@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/css/style.css">
+  <title><%= editMode ? 'Editar oferta' : 'Nueva oferta' %> | Conecta Alimentos</title>
+</head>
+<body>
+
+  <%- include('../layout/header', { title: editMode ? 'Editar oferta' : 'Nueva oferta' }) %>
+
+  <nav class="breadcrumb container">
+    <a href="/">Inicio</a> / <a href="/commerce">Panel Comercio</a> /
+    <span><%= editMode ? 'Editar oferta' : 'Nueva oferta' %></span>
+  </nav>
+
+  <main class="container section">
+    <h1 class="page-title"><%= editMode ? 'Editar oferta' : 'Nueva oferta' %></h1>
+    <p class="page-subtitle"><%= editMode ? 'Modifica los datos de tu oferta.' : 'Publica una nueva oferta para tu comercio.' %></p>
+
+    <section class="form-container">
+      <div class="form-card">
+        <form id="offerForm">
+
+          <label>Título</label>
+          <input id="title" type="text" placeholder="Ej. Pan integral del día" required />
+
+          <label>Categoría</label>
+          <select id="category" required>
+            <option value="">Selecciona…</option>
+            <option value="Panadería">Panadería</option>
+            <option value="Frutas">Frutas</option>
+            <option value="Comida">Comida</option>
+            <option value="Bebidas">Bebidas</option>
+            <option value="Lácteos">Lácteos</option>
+            <option value="Verduras">Verduras</option>
+            <option value="Otro">Otro</option>
+          </select>
+
+          <label>Descripción</label>
+          <textarea id="description" rows="3" placeholder="Describe brevemente la oferta…"></textarea>
+
+          <label>Precio ($)</label>
+          <input id="price" type="number" min="0" step="0.01" placeholder="0.00" />
+
+          <label>Cantidad disponible</label>
+          <input id="quantity" type="number" min="1" placeholder="Ej. 10" />
+
+          <label>Fecha de caducidad</label>
+          <input id="expirationDate" type="date" required />
+
+          <label>Dirección</label>
+          <input id="address" type="text" placeholder="Ej. Av. Constitución 123, Monterrey" />
+
+          <p id="formMsg" style="color: red; font-size: 13px; min-height: 18px;"></p>
+
+          <button class="btn" type="submit" id="submitBtn">
+            <%= editMode ? 'Guardar cambios' : 'Publicar oferta' %>
+          </button>
+          <a class="btn btn-outline" href="/commerce/offers">Cancelar</a>
+
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../layout/footer') %>
+
+  <script>
+    const editMode = <%= editMode ? 'true' : 'false' %>;
+    const offerId  = '<%= offerId || "" %>';
+
+    // Si es modo edición, cargar los datos actuales de la oferta
+    if (editMode && offerId) {
+      fetch(`/api/ofertas/${offerId}`)
+        .then(r => r.json())
+        .then(offer => {
+          document.getElementById('title').value          = offer.title        || '';
+          document.getElementById('category').value       = offer.category     || '';
+          document.getElementById('description').value    = offer.description  || '';
+          document.getElementById('price').value          = offer.price        != null ? offer.price : '';
+          document.getElementById('quantity').value       = offer.quantity     != null ? offer.quantity : '';
+          document.getElementById('address').value        = offer.address      || '';
+          if (offer.expirationDate) {
+            // Formatear a YYYY-MM-DD para el input date
+            document.getElementById('expirationDate').value =
+              new Date(offer.expirationDate).toISOString().split('T')[0];
+          }
+        })
+        .catch(() => {
+          document.getElementById('formMsg').textContent = 'Error al cargar los datos de la oferta.';
+        });
+    }
+
+    document.getElementById('offerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const msg = document.getElementById('formMsg');
+      const btn = document.getElementById('submitBtn');
+      msg.textContent = '';
+      btn.disabled = true;
+      btn.textContent = editMode ? 'Guardando…' : 'Publicando…';
+
+      const data = {
+        title:          document.getElementById('title').value.trim(),
+        category:       document.getElementById('category').value,
+        description:    document.getElementById('description').value.trim(),
+        price:          parseFloat(document.getElementById('price').value) || 0,
+        quantity:       parseInt(document.getElementById('quantity').value)  || 0,
+        expirationDate: document.getElementById('expirationDate').value,
+        address:        document.getElementById('address').value.trim(),
+        // commerce lo toma el backend del token JWT, no viene del frontend
+      };
+
+      const url    = editMode ? `/api/ofertas/${offerId}` : '/api/ofertas';
+      const method = editMode ? 'PUT' : 'POST';
+
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+
+        const result = await res.json();
+
+        if (res.ok) {
+          window.location.href = '/commerce/offers';
+        } else if (res.status === 401) {
+          window.location.href = '/auth/login';
+        } else {
+          msg.textContent = result.message || 'Error al guardar la oferta.';
+          btn.disabled = false;
+          btn.textContent = editMode ? 'Guardar cambios' : 'Publicar oferta';
+        }
+      } catch (err) {
+        console.error('Error:', err);
+        msg.textContent = 'Error de conexión. Intenta de nuevo.';
+        btn.disabled = false;
+        btn.textContent = editMode ? 'Guardar cambios' : 'Publicar oferta';
+      }
+    });
+  </script>
+
+</body>
+</html>
